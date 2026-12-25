@@ -1,18 +1,39 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { useEffect } from "react";
+import { Stack } from "expo-router";
+import { Provider } from "react-redux";
+import { AuthProvider, useAuth } from "../context/AuthContext";
+import { store } from "../redux/store";
+import { initDB } from "../db/database";
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+function RootNavigator() {
+  const { user } = useAuth();
+  const estConnecte = user !== null;
 
-SplashScreen.preventAutoHideAsync();
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <Stack>
+      <Stack.Protected guard={estConnecte}>
+        <Stack.Screen name="(Drawer)" options={{ headerShown: false }} />
+        <Stack.Screen name="details" options={{ title: "Détails article" }} />
+        <Stack.Screen name="detailsClients" options={{ title: "Détail client" }} />
+      </Stack.Protected>
+
+      <Stack.Protected guard={!estConnecte}>
+        <Stack.Screen name="login" options={{ headerShown: false }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  useEffect(() => {
+    initDB();
+  }, []);
+
+  return (
+    <Provider store={store}>
+      <AuthProvider>
+        <RootNavigator />
+      </AuthProvider>
+    </Provider>
   );
 }
