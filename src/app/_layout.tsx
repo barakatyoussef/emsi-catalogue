@@ -15,6 +15,7 @@ function RootNavigator() {
         <Stack.Screen name="(Drawer)" options={{ headerShown: false }} />
         <Stack.Screen name="details" options={{ title: "Détails article" }} />
         <Stack.Screen name="detailsClients" options={{ title: "Détail client" }} />
+        <Stack.Screen name="scanner" options={{ title: "Scanner un produit" }} />
       </Stack.Protected>
 
       <Stack.Protected guard={!estConnecte}>

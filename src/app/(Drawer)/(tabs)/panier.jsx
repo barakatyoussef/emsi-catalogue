@@ -27,10 +27,11 @@ export default function Panier() {
   const [demandeVider, setDemandeVider] = useState(false);
 
   const demanderSecousse = useCallback(() => {
-    if (articles.length > 0) {
+    if (articles.length > 0 && !demandeVider) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       setDemandeVider(true);
     }
-  }, [articles.length]);
+  }, [articles.length, demandeVider]);
 
   useSecousse(demanderSecousse);
 
@@ -46,62 +47,68 @@ export default function Panier() {
     }
 
     setChargementGPS(true);
-    const position = await lirePosition();
-    const latitude = position?.latitude ?? null;
-    const longitude = position?.longitude ?? null;
-    const ville = position?.ville ?? null;
 
-    // 1. Sauvegarde SQLite
-    sauvegarderCommande(articles, total, latitude, longitude, ville);
-
-    // 2. Sauvegarde Redux
-    const commande = {
-      id: Date.now(),
-      date: new Date().toLocaleString("fr-FR"),
-      login: user?.login,
-      articles: articles.map((a) => ({ ...a })),
-      total,
-      latitude,
-      longitude,
-      ville,
-    };
-    dispatch(ajouterCommande(commande));
-
-    // 3. Vibreur + Voix (sans forcer fr-FR pour éviter le blocage TTS Samsung)
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     try {
-      await Speech.stop();
+      const position = await lirePosition();
+      const latitude = position?.latitude ?? null;
+      const longitude = position?.longitude ?? null;
+      const ville = position?.ville ?? null;
+
+      // 1. Sauvegarde SQLite
+      sauvegarderCommande(articles, total, latitude, longitude, ville);
+
+      // 2. Sauvegarde Redux
+      const commande = {
+        id: Date.now(),
+        date: new Date().toLocaleString("fr-FR"),
+        login: user?.login,
+        articles: articles.map((a) => ({ ...a })),
+        total,
+        latitude,
+        longitude,
+        ville,
+      };
+      dispatch(ajouterCommande(commande));
+
+      // 3. Vibreur + Voix
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Speech.speak(
         "Commande enregistrée. Total : " + total.toFixed(2) + " dirhams.",
-        { pitch: 1.0, rate: 0.95, volume: 1.0 }
+        {
+          language: "fr-FR",
+          onError: (err) => Alert.alert("Erreur Voix", String(err)),
+        }
       );
-    } catch {}
 
-    setChargementGPS(false);
-    setDemandeVider(false);
-    setMessage(
-      "Commande validée pour " + (user?.nom ?? "") + " : " + total.toFixed(2) + " DH"
-    );
-    vider();
-
-    const infoGPS =
-      latitude !== null && longitude !== null
-        ? `\nPosition (X, Y) : ${latitude.toFixed(5)}, ${longitude.toFixed(5)}${ville ? ` (${ville})` : ""}`
-        : "\nPosition GPS : non disponible";
-
-    setTimeout(() => {
-      Alert.alert(
-        "Succès",
-        "Commande enregistrée (" + total.toFixed(2) + " DH) !" + infoGPS,
-        [
-          { text: "Rester ici", style: "cancel" },
-          {
-            text: "Voir mes commandes",
-            onPress: () => router.push("/commandesSauvegardees"),
-          },
-        ]
+      setDemandeVider(false);
+      setMessage(
+        "Commande validée pour " + (user?.nom ?? "") + " : " + total.toFixed(2) + " DH"
       );
-    }, 400);
+      vider();
+
+      const infoGPS =
+        latitude !== null && longitude !== null
+          ? `\nPosition (X, Y) : ${latitude.toFixed(5)}, ${longitude.toFixed(5)}${ville ? ` (${ville})` : ""}`
+          : "\nPosition GPS : non disponible";
+
+      setTimeout(() => {
+        Alert.alert(
+          "Succès",
+          "Commande enregistrée (" + total.toFixed(2) + " DH) !" + infoGPS,
+          [
+            { text: "Rester ici", style: "cancel" },
+            {
+              text: "Voir mes commandes",
+              onPress: () => router.push("/commandesSauvegardees"),
+            },
+          ]
+        );
+      }, 1500);
+    } catch (e) {
+      Alert.alert("Erreur", e?.message ?? "Impossible d'enregistrer la commande.");
+    } finally {
+      setChargementGPS(false);
+    }
   }
 
   if (articles.length === 0) {

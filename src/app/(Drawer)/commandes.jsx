@@ -1,4 +1,12 @@
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  FlatList,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 import { useAuth } from "../../context/AuthContext";
 import { supprimerCommande, viderHistorique } from "../../redux/commandesSlice";
@@ -8,8 +16,11 @@ export default function Commandes() {
   const dispatch = useDispatch();
   const { user } = useAuth();
 
-  // Filtrer en dehors du sélecteur pour éviter les re-rendus inutiles
   const mesCommandes = toutes.filter((c) => c.login === user?.login);
+
+  function ouvrirMaps(lat, lng) {
+    Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`);
+  }
 
   if (mesCommandes.length === 0) {
     return (
@@ -31,19 +42,18 @@ export default function Commandes() {
           <View style={styles.carte}>
             <Text style={styles.titre}>Commande du {item.date}</Text>
 
-            {item.latitude !== null &&
-            item.longitude !== null &&
-            item.latitude !== undefined &&
-            item.longitude !== undefined ? (
-              <>
-                <Text style={styles.gps}>
+            {item.latitude != null && item.longitude != null ? (
+              <TouchableOpacity
+                activeOpacity={0.7}
+                style={styles.gpsBox}
+                onPress={() => ouvrirMaps(item.latitude, item.longitude)}
+              >
+                <Text style={styles.gpsLien}>
                   Position (X, Y) : {Number(item.latitude).toFixed(5)} ,{" "}
                   {Number(item.longitude).toFixed(5)}
+                  {item.ville ? ` — ${item.ville}` : ""} (Ouvrir Google Maps)
                 </Text>
-                {item.ville && (
-                  <Text style={styles.ville}>Ville : {item.ville}</Text>
-                )}
-              </>
+              </TouchableOpacity>
             ) : (
               <Text style={styles.gpsVide}>
                 Position (X, Y) : non enregistrée
@@ -99,17 +109,17 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   date: { color: "#475569", marginTop: 6, textAlign: "center" },
-  gps: {
-    fontSize: 13,
-    color: "#0F766E",
-    fontWeight: "600",
-    marginBottom: 2,
-  },
-  ville: {
-    fontSize: 13,
-    color: "#0F766E",
-    fontWeight: "600",
+  gpsBox: {
+    backgroundColor: "#EFF6FF",
+    padding: 8,
+    borderRadius: 6,
     marginBottom: 4,
+  },
+  gpsLien: {
+    fontSize: 13,
+    color: "#1D4ED8",
+    fontWeight: "700",
+    textDecorationLine: "underline",
   },
   gpsVide: {
     fontSize: 13,
