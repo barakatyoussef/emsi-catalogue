@@ -1,19 +1,37 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useAuth } from "../context/AuthContext";
 
 export default function Login() {
-  const { login } = useAuth(); // on récupère la fonction login du contexte
+  const { login } = useAuth() as any;
   const [identifiant, setIdentifiant] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [erreur, setErreur] = useState("");
+  const [chargement, setChargement] = useState(false);
 
-  function seConnecter() {
-    const ok = login(identifiant, motDePasse);
-    if (!ok) {
-      setErreur("Login ou mot de passe incorrect");
+  async function seConnecter() {
+    if (!identifiant.trim() || !motDePasse) {
+      setErreur("Veuillez saisir le login et le mot de passe");
+      return;
     }
-    // Si ok : rien à faire ! Le Stack.Protected affiche automatiquement l'app.
+
+    setErreur("");
+    setChargement(true);
+    try {
+      const ok = await login(identifiant, motDePasse);
+      if (!ok) {
+        setErreur("Login ou mot de passe incorrect");
+      }
+    } finally {
+      setChargement(false);
+    }
   }
 
   return (
@@ -27,6 +45,7 @@ export default function Login() {
         value={identifiant}
         onChangeText={setIdentifiant}
         autoCapitalize="none"
+        editable={!chargement}
       />
 
       <TextInput
@@ -35,12 +54,21 @@ export default function Login() {
         value={motDePasse}
         onChangeText={setMotDePasse}
         secureTextEntry
+        editable={!chargement}
       />
 
       {erreur !== "" && <Text style={styles.erreur}>{erreur}</Text>}
 
-      <Pressable style={styles.bouton} onPress={seConnecter}>
-        <Text style={styles.texteBouton}>Se connecter</Text>
+      <Pressable
+        style={[styles.bouton, chargement && { opacity: 0.6 }]}
+        onPress={seConnecter}
+        disabled={chargement}
+      >
+        {chargement ? (
+          <ActivityIndicator color="white" />
+        ) : (
+          <Text style={styles.texteBouton}>Se connecter</Text>
+        )}
       </Pressable>
     </View>
   );

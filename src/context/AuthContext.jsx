@@ -1,39 +1,38 @@
 import { createContext, useContext, useState } from "react";
-import { verifierLogin } from "../data/users";
+import { verifierLoginHybride } from "../services/syncService";
 import { usePanier } from "../store/panierStore";
 
-// 1. Créer le contexte (une "boîte" partagée par toute l'application)
-/** @type {any} */
 const AuthContext = createContext(null);
 
-// 2. Le Provider : il garde l'utilisateur connecté et le donne à tous les écrans
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null); // null = personne n'est connecté
+  const [user, setUser] = useState(null);
+  const [sourceAuth, setSourceAuth] = useState(null);
 
-  function login(identifiant, motDePasse) {
-    const trouve = verifierLogin(identifiant, motDePasse);
-    if (trouve === null) {
-      return false;
-    }
+  async function login(identifiant, motDePasse) {
+    const { user: trouve, source } = await verifierLoginHybride(
+      identifiant,
+      motDePasse
+    );
+    if (!trouve) return false;
 
-    setUser({ id: trouve.id, nom: trouve.nom, login: trouve.login });
+    setUser(trouve);
+    setSourceAuth(source);
     return true;
   }
 
-  // Se déconnecter et vider le panier
   function logout() {
     usePanier.getState().vider();
     setUser(null);
+    setSourceAuth(null);
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ user, sourceAuth, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-// 3. Un petit raccourci pour lire le contexte dans n'importe quel écran
 export function useAuth() {
   return useContext(AuthContext);
 }

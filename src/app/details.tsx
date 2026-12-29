@@ -1,12 +1,17 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { articles, calculerTTC } from "../data/articles";
+import { articles as articlesFallback, calculerTTC } from "../data/articles";
+import { getArticlesLocal } from "../db/database";
 import { usePanier } from "../store/panierStore";
 
 export default function Details() {
   const { code } = useLocalSearchParams<{ code: string }>();
-  const article: any = articles.find((a: any) => a.code === code);
+  const listeLocale = getArticlesLocal();
+  const sourceArticles =
+    listeLocale.length > 0 ? listeLocale : articlesFallback;
+
+  const article: any = sourceArticles.find((a: any) => a.code === code);
 
   const ajouter = usePanier((state: any) => state.ajouter);
   const articlesPanier = usePanier((state: any) => state.articles);
@@ -107,12 +112,7 @@ export default function Details() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    backgroundColor: "#F3F6FA",
-  },
-
+  container: { flex: 1, padding: 20, backgroundColor: "#F3F6FA" },
   carte: {
     backgroundColor: "white",
     padding: 20,
@@ -120,33 +120,15 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E2E8F0",
   },
-
   titre: {
     fontSize: 22,
     fontWeight: "bold",
     color: "#172B4D",
     marginBottom: 14,
   },
-
-  info: {
-    fontSize: 15,
-    color: "#475569",
-    marginBottom: 4,
-  },
-
-  prix: {
-    fontSize: 18,
-    fontWeight: "bold",
-    color: "#1D4ED8",
-    marginTop: 12,
-  },
-
-  stock: {
-    fontSize: 15,
-    fontWeight: "bold",
-    marginTop: 8,
-  },
-
+  info: { fontSize: 15, color: "#475569", marginBottom: 4 },
+  prix: { fontSize: 18, fontWeight: "bold", color: "#1D4ED8", marginTop: 12 },
+  stock: { fontSize: 15, fontWeight: "bold", marginTop: 8 },
   quantite: {
     fontSize: 18,
     fontWeight: "bold",
@@ -154,13 +136,7 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 10,
   },
-
-  boutons: {
-    flexDirection: "row",
-    gap: 16,
-    marginBottom: 18,
-  },
-
+  boutons: { flexDirection: "row", gap: 16, marginBottom: 18 },
   petitBouton: {
     backgroundColor: "#1D4ED8",
     width: 38,
@@ -169,14 +145,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-
   total: {
     fontSize: 20,
     fontWeight: "bold",
     color: "#16A34A",
     marginBottom: 18,
   },
-
   boutonAjouter: {
     backgroundColor: "#1D4ED8",
     padding: 14,
@@ -184,18 +158,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginTop: 8,
   },
-
-  boutonGrise: {
-    backgroundColor: "#94A3B8",
-    opacity: 0.7,
-  },
-
-  texteBouton: {
-    color: "white",
-    fontWeight: "bold",
-    fontSize: 16,
-  },
-
+  boutonGrise: { backgroundColor: "#94A3B8", opacity: 0.7 },
+  texteBouton: { color: "white", fontWeight: "bold", fontSize: 16 },
   boutonRetour: {
     padding: 12,
     borderRadius: 8,
@@ -204,9 +168,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#CBD5E1",
   },
-
-  texteRetour: {
-    color: "#172B4D",
-    fontWeight: "600",
-  },
+  texteRetour: { color: "#172B4D", fontWeight: "600" },
 });

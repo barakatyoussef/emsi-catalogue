@@ -4,7 +4,7 @@ import { Pressable } from "react-native";
 import { useAuth } from "../../context/AuthContext";
 
 export default function DrawerLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout } = useAuth() as any;
   const estAdmin = user?.login === "admin";
 
   return (
