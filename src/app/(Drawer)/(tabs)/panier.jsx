@@ -7,7 +7,7 @@ import * as Speech from "expo-speech";
 import { usePanier } from "../../../store/panierStore";
 import { useAuth } from "../../../context/AuthContext";
 import { ajouterCommande } from "../../../redux/commandesSlice";
-import { sauvegarderCommande } from "../../../db/database";
+import { enregistrerCommandeHybride } from "../../../services/syncService";
 import { lirePosition } from "../../../utilitaires/position";
 import { useSecousse } from "../../../utilitaires/secousse";
 
@@ -54,8 +54,15 @@ export default function Panier() {
       const longitude = position?.longitude ?? null;
       const ville = position?.ville ?? null;
 
-      // 1. Sauvegarde SQLite
-      sauvegarderCommande(articles, total, latitude, longitude, ville);
+      // 1. Double sauvegarde : SQLite + Supabase
+      const { mode } = await enregistrerCommandeHybride({
+        articles: articles.map((a) => ({ ...a })),
+        total,
+        latitude,
+        longitude,
+        ville,
+        login: user?.login ?? null,
+      });
 
       // 2. Sauvegarde Redux
       const commande = {
@@ -74,15 +81,17 @@ export default function Panier() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Speech.speak(
         "Commande enregistrée. Total : " + total.toFixed(2) + " dirhams.",
-        {
-          language: "fr-FR",
-          onError: (err) => Alert.alert("Erreur Voix", String(err)),
-        }
+        { language: "fr-FR" }
       );
+
+      const infoSync =
+        mode === "double"
+          ? "SQLite + Supabase (Synchronisée)"
+          : "SQLite uniquement (Hors-ligne)";
 
       setDemandeVider(false);
       setMessage(
-        "Commande validée pour " + (user?.nom ?? "") + " : " + total.toFixed(2) + " DH"
+        "Commande validée (" + total.toFixed(2) + " DH) — " + infoSync
       );
       vider();
 
@@ -94,7 +103,7 @@ export default function Panier() {
       setTimeout(() => {
         Alert.alert(
           "Succès",
-          "Commande enregistrée (" + total.toFixed(2) + " DH) !" + infoGPS,
+          `Commande enregistrée (${total.toFixed(2)} DH) !\nStockage : ${infoSync}${infoGPS}`,
           [
             { text: "Rester ici", style: "cancel" },
             {
@@ -103,7 +112,7 @@ export default function Panier() {
             },
           ]
         );
-      }, 1500);
+      }, 1200);
     } catch (e) {
       Alert.alert("Erreur", e?.message ?? "Impossible d'enregistrer la commande.");
     } finally {
@@ -180,7 +189,7 @@ export default function Panier() {
         disabled={chargementGPS}
       >
         <Text style={styles.texteBouton}>
-          {chargementGPS ? "Localisation en cours..." : "Commander"}
+          {chargementGPS ? "Enregistrement en cours..." : "Commander"}
         </Text>
       </Pressable>
 

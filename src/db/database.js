@@ -10,11 +10,14 @@ export function initDB() {
     CREATE TABLE IF NOT EXISTS commandes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       date TEXT NOT NULL,
+      login TEXT,
       total REAL NOT NULL,
       contenu TEXT NOT NULL,
       latitude REAL,
       longitude REAL,
-      ville TEXT
+      ville TEXT,
+      synced INTEGER DEFAULT 0,
+      supabase_id INTEGER
     );
 
     CREATE TABLE IF NOT EXISTS articles (
@@ -47,9 +50,13 @@ export function initDB() {
     );
   `);
 
+  // Migrations douces si la table commandes existait déjà
   try { db.execSync("ALTER TABLE commandes ADD COLUMN latitude REAL;"); } catch {}
   try { db.execSync("ALTER TABLE commandes ADD COLUMN longitude REAL;"); } catch {}
   try { db.execSync("ALTER TABLE commandes ADD COLUMN ville TEXT;"); } catch {}
+  try { db.execSync("ALTER TABLE commandes ADD COLUMN login TEXT;"); } catch {}
+  try { db.execSync("ALTER TABLE commandes ADD COLUMN synced INTEGER DEFAULT 0;"); } catch {}
+  try { db.execSync("ALTER TABLE commandes ADD COLUMN supabase_id INTEGER;"); } catch {}
 
   const nbArticles = db.getFirstSync("SELECT COUNT(*) AS count FROM articles;")?.count ?? 0;
   if (nbArticles === 0) remplacerArticlesLocal(articlesInit);
@@ -138,21 +145,79 @@ export function getUsersLocal() {
   return db.getAllSync("SELECT * FROM users ORDER BY id ASC;");
 }
 
-// ==================== COMMANDES ====================
+// ==================== COMMANDES (Double approche) ====================
 export function sauvegarderCommande(
   articles,
   total,
   latitude = null,
   longitude = null,
-  ville = null
+  ville = null,
+  login = null
 ) {
   const date = new Date().toISOString();
   const contenu = JSON.stringify(articles);
 
-  db.runSync(
-    "INSERT INTO commandes (date, total, contenu, latitude, longitude, ville) VALUES (?, ?, ?, ?, ?, ?);",
-    [date, total, contenu, latitude, longitude, ville]
+  const res = db.runSync(
+    `INSERT INTO commandes (date, login, total, contenu, latitude, longitude, ville, synced, supabase_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL);`,
+    [date, login, total, contenu, latitude, longitude, ville]
   );
+
+  return {
+    id: res.lastInsertRowId,
+    date,
+    login,
+    total,
+    contenu: articles,
+    latitude,
+    longitude,
+    ville,
+    synced: 0,
+    supabase_id: null,
+  };
+}
+
+export function marquerCommandeSynchronisee(localId, supabaseId) {
+  db.runSync(
+    "UPDATE commandes SET synced = 1, supabase_id = ? WHERE id = ?;",
+    [supabaseId, localId]
+  );
+}
+
+export function getCommandesNonSynchronisees() {
+  const rows = db.getAllSync(
+    "SELECT * FROM commandes WHERE synced = 0 OR synced IS NULL ORDER BY id ASC;"
+  );
+  return rows.map((row) => ({
+    ...row,
+    contenu: row.contenu ? JSON.parse(row.contenu) : [],
+  }));
+}
+
+export function fusionnerCommandesSupabase(listeSupabase) {
+  if (!Array.isArray(listeSupabase)) return;
+  db.withTransactionSync(() => {
+    // On garde uniquement les commandes locales non encore envoyées (synced = 0)
+    db.runSync("DELETE FROM commandes WHERE synced = 1;");
+    for (const c of listeSupabase) {
+      const contenuStr =
+        typeof c.contenu === "string" ? c.contenu : JSON.stringify(c.contenu ?? []);
+      db.runSync(
+        `INSERT INTO commandes (date, login, total, contenu, latitude, longitude, ville, synced, supabase_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?);`,
+        [
+          c.date ?? new Date().toISOString(),
+          c.login ?? null,
+          Number(c.total ?? 0),
+          contenuStr,
+          c.latitude != null ? Number(c.latitude) : null,
+          c.longitude != null ? Number(c.longitude) : null,
+          c.ville ?? null,
+          c.id,
+        ]
+      );
+    }
+  });
 }
 
 export function getCommandes() {
